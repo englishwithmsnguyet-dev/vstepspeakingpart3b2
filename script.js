@@ -5604,8 +5604,19 @@ const CLASS_STUDENTS = {
     ],
     };
 
-// Các tab được mở quyền truy cập cho học viên (Mở Nhóm 1, Tổng quan và Công cụ; Khóa Nhóm 2-6)
-const UNLOCKED_TABS_B212 = ['flower-garden', 'overview', 'group-benefits', 'tool-simulator', 'tool-flashcards'];
+// Các tab được mở quyền truy cập cho học viên B212 (Mở toàn bộ 6 nhóm, Tổng quan và Công cụ)
+const UNLOCKED_TABS_B212 = [
+    'flower-garden',
+    'overview',
+    'group-benefits',
+    'group-drawbacks',
+    'group-causes',
+    'group-ways',
+    'group-qualities',
+    'group-factors',
+    'tool-simulator',
+    'tool-flashcards'
+];
 
 // Chuẩn hóa chuỗi so sánh họ tên
 function normalizeStr(str) {
@@ -5645,13 +5656,15 @@ function checkIfGiaTue(name) {
            normName.endsWith(' tue');
 }
 
-// Kiểm tra quyền mở khóa toàn bộ (Giáo viên hoặc học viên Gia Tuệ / lớp B2)
+// Kiểm tra quyền mở khóa toàn bộ (Giáo viên hoặc lớp B212 / B2)
 function checkHasFullAccess() {
     if (state.student.isTeacher || state.student.hasFullAccess) return true;
     const isTeacher = checkIfTeacher(state.student.name, state.student.classCode);
     const isGiaTue = checkIfGiaTue(state.student.name);
-    const isClassB2 = (state.student.classCode || '').toUpperCase() === 'B2';
-    return isTeacher || isGiaTue || isClassB2;
+    const classCode = (state.student.classCode || '').toUpperCase();
+    const isClassB2 = classCode === 'B2';
+    const isClassB212 = classCode === 'B212';
+    return isTeacher || isGiaTue || isClassB2 || isClassB212;
 }
 
 // Áp dụng khóa/mở các nhóm đề thi
@@ -5790,7 +5803,7 @@ function initAuth() {
             finalName = matchedStudent;
             finalClass = formattedClass;
             state.student.isTeacher = false;
-            state.student.hasFullAccess = false;
+            state.student.hasFullAccess = true;
         }
 
         if (errorMsg) errorMsg.style.display = 'none';
@@ -5798,7 +5811,7 @@ function initAuth() {
         state.student.name = finalName;
         state.student.classCode = finalClass;
 
-        // Áp dụng quyền truy cập: mở Nhóm 1 cho B212, mở tất cả cho Gia Tuệ (lớp B2) và Giáo viên
+        // Áp dụng quyền truy cập: mở toàn bộ các nhóm cho B212 và Giáo viên
         applyAccessControl(state.student.hasFullAccess);
         if (typeof window.refreshSimulatorTopics === 'function') {
             window.refreshSimulatorTopics(state.student.hasFullAccess);
