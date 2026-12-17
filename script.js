@@ -6598,3 +6598,100 @@ function showToast(msg) {
         if (toast && toast.parentNode) toast.parentNode.removeChild(toast);
     }, 3000);
 }
+
+// ============================================================================
+// PER-TOPIC PROGRESS TRACKING FOR SPEAKING PART 03 - B2 LEVEL
+// (Auto-isolated & cloud-synced per student name via vstep_access_tracker.js)
+// ============================================================================
+(function initSpeakingPart3B2Progress() {
+    const STORAGE_KEY = 'vstep_sp3_b2_completed_topics';
+
+    function getCompletedList() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const arr = raw ? JSON.parse(raw) : [];
+            return Array.isArray(arr) ? arr : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveCompletedList(list) {
+        try {
+            const uniq = Array.from(new Set(list));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(uniq));
+            return uniq;
+        } catch (_) {
+            return list;
+        }
+    }
+
+    function refreshProgressUI() {
+        const cards = Array.from(document.querySelectorAll('.practice-topic-card[id^="card-"]'));
+        if (!cards.length) return;
+        const doneSet = new Set(getCompletedList());
+        const total = cards.length;
+        const doneCount = cards.filter(c => doneSet.has(c.id.replace(/^card-/, ''))).length;
+
+        cards.forEach(card => {
+            const tid = card.id.replace(/^card-/, '');
+            const isDone = doneSet.has(tid);
+            card.style.borderColor = isDone ? '#10b981' : '';
+            const actions = card.querySelector('.practice-card-actions');
+            if (!actions) return;
+            let btn = actions.querySelector('.btn-sp3b2-done-toggle');
+            if (!btn) {
+                btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'practice-act-btn btn-sp3b2-done-toggle';
+                btn.addEventListener('click', () => {
+                    const cur = new Set(getCompletedList());
+                    if (cur.has(tid)) {
+                        cur.delete(tid);
+                        showToast('Đã bỏ đánh dấu hoàn thành đề này.');
+                    } else {
+                        cur.add(tid);
+                        showToast('✅ Đã lưu tiến độ hoàn thành đề này!');
+                    }
+                    saveCompletedList(Array.from(cur));
+                    refreshProgressUI();
+                });
+                actions.appendChild(btn);
+            }
+            if (isDone) {
+                btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Đã luyện xong';
+                btn.style.background = '#ecfdf5';
+                btn.style.color = '#059669';
+                btn.style.borderColor = '#10b981';
+                btn.style.fontWeight = '700';
+            } else {
+                btn.innerHTML = '<i class="fa-regular fa-circle-check"></i> Đánh dấu đã luyện';
+                btn.style.background = '';
+                btn.style.color = '';
+                btn.style.borderColor = '';
+                btn.style.fontWeight = '';
+            }
+        });
+
+        // Update compact progress pill in sidebar (if sidebar user profile exists)
+        const userProf = document.getElementById('user-profile');
+        if (userProf) {
+            let pill = document.getElementById('sp3-b2-progress-pill');
+            if (!pill) {
+                pill = document.createElement('div');
+                pill.id = 'sp3-b2-progress-pill';
+                pill.style.cssText = 'margin:0.5rem 1rem 0;padding:0.45rem 0.75rem;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);border-radius:10px;font-size:0.78rem;font-weight:700;color:#059669;display:flex;align-items:center;justify-content:space-between;';
+                userProf.insertAdjacentElement('afterend', pill);
+            }
+            const pct = total ? Math.round((doneCount / total) * 100) : 0;
+            pill.innerHTML = `<span><i class="fa-solid fa-circle-check"></i> Tiến độ: ${doneCount}/${total} đề</span><span>${pct}%</span>`;
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', refreshProgressUI);
+    } else {
+        refreshProgressUI();
+    }
+    window.refreshSp3B2Progress = refreshProgressUI;
+})();
