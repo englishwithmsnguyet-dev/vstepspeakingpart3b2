@@ -6405,6 +6405,9 @@ function initExamSimulator() {
             state.simTimer.timeLeft = 60;
             state.simTimer.totalTime = 60;
             state.simTimer.isPaused = false;
+            if (window.VstepPart3Grader && typeof window.VstepPart3Grader.onRecordingReset === 'function') {
+                window.VstepPart3Grader.onRecordingReset();
+            }
             if (phasePill) {
                 phasePill.className = 'phase-pill ready';
                 phasePill.innerText = 'Sẵn sàng';
@@ -6480,6 +6483,10 @@ function initExamSimulator() {
         navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
             state.audioRecorder.mediaRecorder = new MediaRecorder(stream);
             state.audioRecorder.audioChunks = [];
+            state.audioRecorder.startedAtMs = Date.now();
+            if (window.VstepPart3Grader && typeof window.VstepPart3Grader.onRecordingReset === 'function') {
+                window.VstepPart3Grader.onRecordingReset();
+            }
 
             state.audioRecorder.mediaRecorder.ondataavailable = e => {
                 if (e.data.size > 0) state.audioRecorder.audioChunks.push(e.data);
@@ -6502,6 +6509,12 @@ function initExamSimulator() {
                     };
                 }
                 if (recStatus) recStatus.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--emerald);"></i> Đã lưu file ghi âm bài nói!';
+                if (window.VstepPart3Grader && typeof window.VstepPart3Grader.onRecordingReady === 'function') {
+                    const elapsedSec = state.audioRecorder.startedAtMs
+                        ? Math.max(1, Math.round((Date.now() - state.audioRecorder.startedAtMs) / 1000))
+                        : 10;
+                    window.VstepPart3Grader.onRecordingReady(state.audioRecorder.audioBlob, elapsedSec, { topic: state.currentSimTopic });
+                }
             };
 
             state.audioRecorder.mediaRecorder.start();
@@ -6695,3 +6708,10 @@ function showToast(msg) {
     }
     window.refreshSp3B2Progress = refreshProgressUI;
 })();
+
+
+window.getPart3StudentIdentity = () => ({
+    name: (state.student && state.student.name) || '',
+    classCode: (state.student && state.student.classCode) || '',
+    isTeacher: Boolean(state.student && state.student.isTeacher)
+});
