@@ -5667,16 +5667,53 @@ function checkHasFullAccess() {
     return isTeacher || isGiaTue || isClassB2 || isClassB212;
 }
 
+function _getCachedSp3b2Groups(cls) {
+    try {
+        const raw = JSON.parse(localStorage.getItem('vstep_remote_unlock_speakingpart3b2_v1') || 'null');
+        if (raw && raw.classCode === String(cls || '').toUpperCase().trim() && raw.cfg && Array.isArray(raw.cfg.groups)) return raw.cfg.groups;
+    } catch (_) {}
+    return null;
+}
+async function refreshRemoteSp3b2Unlock() {
+    if (window._sp3b2UnlockInFlight) return;
+    let sso = null;
+    try { sso = JSON.parse(localStorage.getItem('vstep_elearning_sso_v1') || 'null'); } catch (_) {}
+    if (!sso || sso.isTeacher || sso.isDemo || !sso.classCode || !sso.classPassword || !sso.studentName || !sso.email) return;
+    const cls = String(sso.classCode).toUpperCase().trim();
+    const apiUrl = 'https://script.google.com/macros/s/AKfycbyV8efK2p2EuHl24OVW3njDJfAl12OOsArvvxgXVX0du1aM1_EbmtkUrkac9d9uZLmL/exec';
+    window._sp3b2UnlockInFlight = true;
+    try {
+        const resp = await fetch(`${apiUrl}?action=student_profile&classCode=${encodeURIComponent(sso.classCode)}&classPassword=${encodeURIComponent(sso.classPassword)}&studentName=${encodeURIComponent(sso.studentName)}&email=${encodeURIComponent(sso.email)}&_t=${Date.now()}`, { cache: 'no-store' });
+        const res = await resp.json();
+        const rec = res && res.ok && Array.isArray(res.assignments) && res.assignments.find(a => a && a.siteId === '__UNLOCK_CFG__' && a.siteName === 'speakingpart3b2');
+        if (rec && rec.instructions) {
+            const cfg = JSON.parse(rec.instructions);
+            if (cfg && Array.isArray(cfg.groups)) {
+                const prev = JSON.stringify(_getCachedSp3b2Groups(cls));
+                localStorage.setItem('vstep_remote_unlock_speakingpart3b2_v1', JSON.stringify({ classCode: cls, cfg, updatedAt: Date.now() }));
+                if (prev !== JSON.stringify(cfg.groups)) applyAccessControl(checkHasFullAccess());
+            }
+        }
+    } catch (_) {} finally { window._sp3b2UnlockInFlight = false; }
+}
+setTimeout(refreshRemoteSp3b2Unlock, 800);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshRemoteSp3b2Unlock(); });
+
 // Áp dụng khóa/mở các nhóm đề thi
 function applyAccessControl(hasFullAccess) {
     const navItems = document.querySelectorAll('.nav-item');
-    const classCode = state.student.classCode || 'B212';
+    const classCode = (state.student.classCode || 'B212').toUpperCase().trim();
+    const isTeacher = !!(state.student.isTeacher || checkIfTeacher(state.student.name, classCode));
+    const remoteG = !isTeacher ? _getCachedSp3b2Groups(classCode) : null;
+    const allowedList = Array.isArray(remoteG)
+        ? ['flower-garden', 'overview', 'tool-simulator', 'tool-flashcards'].concat(remoteG)
+        : UNLOCKED_TABS_B212;
     navItems.forEach(item => {
         const target = item.dataset.target || item.getAttribute('data-target');
         const existingPill = item.querySelector('.lock-pill');
         if (existingPill) existingPill.remove();
 
-        if (hasFullAccess || UNLOCKED_TABS_B212.includes(target)) {
+        if (isTeacher || (remoteG === null && hasFullAccess) || allowedList.includes(target)) {
             item.classList.remove('locked');
             item.removeAttribute('title');
         } else {
