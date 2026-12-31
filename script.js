@@ -5895,6 +5895,9 @@ function initAuth() {
             userAvatar.innerHTML = '<i class="fa-solid fa-chalkboard-user"></i>';
         }
         if (userProfile) userProfile.classList.remove('hidden');
+        if (window.VstepGrammarChecker && typeof window.VstepGrammarChecker.refreshAll === 'function') {
+            window.VstepGrammarChecker.refreshAll();
+        }
 
         showToast(`Chào mừng ${finalName} - Lớp ${finalClass} đến với bài học Speaking Part 03! 🚀`);
         if (window.confetti) {
